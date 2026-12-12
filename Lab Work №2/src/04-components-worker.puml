@@ -1,0 +1,50 @@
+@startuml 04-components-worker
+!include <C4/C4_Component>
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam dpi 130
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+SHOW_ELEMENT_TYPE("true", "false")
+UpdateElementStyle("person", $legendText="Person")
+UpdateElementStyle("system", $legendText="System")
+UpdateElementStyle("external_system", $legendText="External System")
+UpdateElementStyle("container", $legendText="Container")
+UpdateElementStyle("component", $legendText="Component")
+AddRelTag("c4link", $lineStyle=DashedLine())
+LAYOUT_TOP_DOWN()
+title C4-L3. Компоненты фонового обработчика
+
+ContainerQueue(broker, "Очередь заданий", "RabbitMQ", "jobs / retry / failed")
+Container(api, "HTTP API", "Python 3.12 / FastAPI", "Состояния заданий и их результаты")
+
+Container_Boundary(worker_boundary, "Фоновый обработчик — Python 3.12") {
+    Component(consumer, "QueueConsumer", "Python / aio-pika", "Входной слой: принимает задания\nи подтверждает обработку")
+    Component(handler, "TaskHandler", "Python / Application Service", "Выбирает обработку уведомления\nили закупки: FR-10, FR-12")
+    Component(policy, "DeliveryPolicy", "Python domain classes", "Определяет повторную попытку\nпо типу ошибки и числу попыток")
+    Component(task_repository, "TaskRepository", "Python / httpx", "Доступ к состояниям заданий\nчерез внутренний REST API")
+    Component(email_adapter, "NotificationAdapter", "Python / httpx", "Передаёт письмо провайдеру\nFR-12")
+    Component(supplier_adapter, "SupplierAdapter", "Python / httpx", "Выбирает поставщика сервиса\nи передаёт заказ: FR-10")
+    Component(retry_publisher, "RetryPublisher", "Python / aio-pika", "Публикует retry / failed\nс подтверждением брокера")
+}
+System_Ext(email, "Сервис уведомлений", "Приём писем для отправки")
+System_Ext(suppliers, "Системы поставщиков", "Приём заказов запчастей")
+
+Rel_D(broker, consumer, "Передаёт задание", "AMQP / consume", $tags="c4link")
+Rel_U(consumer, broker, "Подтверждает результат", "AMQP / ack", $tags="c4link")
+Rel_D(consumer, handler, "Запускает обработку", "in-process async call", $tags="c4link")
+Rel_R(handler, policy, "Определяет повтор", "in-process call", $tags="c4link")
+Rel_D(handler, task_repository, "Проверяет ID; сохраняет итог", "in-process call", $tags="c4link")
+Rel_D(task_repository, api, "Состояние задания", "HTTPS / internal REST", $tags="c4link")
+Rel_D(handler, email_adapter, "Обрабатывает уведомление", "in-process async call", $tags="c4link")
+Rel_D(handler, supplier_adapter, "Обрабатывает закупку", "in-process async call", $tags="c4link")
+Rel_R(handler, retry_publisher, "Откладывает / завершает с ошибкой", "in-process async call", $tags="c4link")
+Rel_U(retry_publisher, broker, "Публикует retry / failed", "AMQP / publish", $tags="c4link")
+Rel_D(email_adapter, email, "Передаёт письмо", "HTTPS / REST", $tags="c4link")
+Rel_D(supplier_adapter, suppliers, "Передаёт заказ", "HTTPS / REST", $tags="c4link")
+
+
+
+@enduml

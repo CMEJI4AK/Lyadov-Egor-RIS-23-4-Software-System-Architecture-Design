@@ -1,0 +1,44 @@
+@startuml 02-containers
+!include <C4/C4_Container>
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam dpi 130
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+SHOW_ELEMENT_TYPE("true", "false")
+UpdateElementStyle("person", $legendText="Person")
+UpdateElementStyle("system", $legendText="System")
+UpdateElementStyle("external_system", $legendText="External System")
+UpdateElementStyle("container", $legendText="Container")
+UpdateElementStyle("component", $legendText="Component")
+AddRelTag("c4link", $lineStyle=DashedLine())
+LAYOUT_TOP_DOWN()
+title C4-L2. Контейнеры сети автосервисов
+
+System_Boundary(system, "Сеть автосервисов") {
+    Container(web, "Web SPA", "React + TypeScript / Nginx", "Интерфейс клиента и сотрудников;\nотдельная раздача веб-файлов")
+    Container(api, "HTTP API", "Python 3.12 / FastAPI / Uvicorn", "Бизнес-операции, доступ по ролям\nи сервисам; REST и webhooks")
+    ContainerDb(db, "Основная база данных", "PostgreSQL 16", "Записи, заказ-наряды, остатки,\nплатежи, журнал и outbox")
+    ContainerQueue(broker, "Очередь заданий", "RabbitMQ", "Устойчивые очереди:\njobs, retry, failed")
+    Container(worker, "Фоновый обработчик", "Python 3.12 / aio-pika / httpx", "Уведомления и заказы поставщикам;\nповторные попытки при сбоях")
+}
+System_Ext(payments, "Платёжный провайдер", "Платёжная страница\nи подтверждение оплаты")
+System_Ext(email, "Сервис уведомлений", "Отправка писем клиентам")
+System_Ext(suppliers, "Системы поставщиков", "Приём заказов запчастей")
+
+Rel_D(web, api, "Выполняет операции\nи получает данные", "HTTPS / REST, JSON", $tags="c4link")
+Rel_D(api, db, "Читает и сохраняет данные;\nизменение + outbox в транзакции", "SQL / TCP", $tags="c4link")
+Rel_R(api, broker, "Публикует задания\nиз outbox с подтверждением", "AMQP / publish", $tags="c4link")
+Rel_D(broker, worker, "Доставляет задания\nна обработку", "AMQP / consume", $tags="c4link")
+Rel_L(worker, api, "Проверяет ID задания\nи сохраняет результат", "HTTPS / internal REST", $tags="c4link")
+Rel_U(worker, broker, "Подтверждает обработку;\nпубликует retry / failed", "AMQP / ack, publish", $tags="c4link")
+BiRel_R(api, payments, "Создание платежа /\nрезультат оплаты", "HTTPS REST / webhook", $tags="c4link")
+Rel_R(web, payments, "Открывает платёжную страницу", "HTTPS / redirect", $tags="c4link")
+Rel_R(worker, email, "Передаёт письмо\nо статусе ремонта", "HTTPS / REST", $tags="c4link")
+Rel_D(worker, suppliers, "Направляет заказ\nпоставщику сервиса", "HTTPS / REST", $tags="c4link")
+
+
+
+@enduml

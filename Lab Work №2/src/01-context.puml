@@ -1,0 +1,43 @@
+@startuml 01-context
+!include <C4/C4_Context>
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam dpi 130
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+SHOW_ELEMENT_TYPE("true", "false")
+UpdateElementStyle("person", $legendText="Person")
+UpdateElementStyle("system", $legendText="System")
+UpdateElementStyle("external_system", $legendText="External System")
+UpdateElementStyle("container", $legendText="Container")
+UpdateElementStyle("component", $legendText="Component")
+AddRelTag("c4link", $lineStyle=DashedLine())
+LAYOUT_LEFT_RIGHT()
+title C4-L1. Системный контекст сети автосервисов
+
+Person(client, "Автовладелец", "SH-01. Записывается на обслуживание,\nсогласует и оплачивает ремонт")
+Person(mechanic, "Механик", "SH-02. Проводит диагностику\nи выполняет ремонт")
+Person(manager, "Менеджер сервиса", "SH-03. Ведёт заказ-наряды\nи организует работу сервиса")
+Person(storekeeper, "Кладовщик", "SH-04. Учитывает запчасти\nи оформляет закупки")
+Person(owner, "Руководитель сети", "SH-05. Сравнивает загрузку\nсервисов и движение запчастей")
+
+System(autoservice, "Сеть автосервисов", "Запись клиентов, диагностика,\nремонт и складской учёт")
+
+System_Ext(suppliers, "Системы поставщиков", "SH-06. Получают заказы\nот отдельных сервисов")
+System_Ext(payments, "Платёжный провайдер", "SH-07. Принимает оплату\nи подтверждает платежи")
+System_Ext(email, "Сервис уведомлений", "SH-08. Отправляет клиентам\nписьма о статусе ремонта")
+
+Rel(client, autoservice, "Запись, согласование,\nоплата, гарантийное обращение", "HTTPS", $tags="c4link")
+Rel(mechanic, autoservice, "Диагностика, история\nи статусы ремонта", "HTTPS", $tags="c4link")
+Rel(manager, autoservice, "Заказ-наряды, сметы\nи отчёты сервиса", "HTTPS", $tags="c4link")
+Rel(storekeeper, autoservice, "Остатки, движения\nи заказы запчастей", "HTTPS", $tags="c4link")
+Rel(owner, autoservice, "Сводные отчёты\nпо загрузке и складам", "HTTPS", $tags="c4link")
+Rel(autoservice, suppliers, "Передаёт заказы\nнужному поставщику", "HTTPS / REST", $tags="c4link")
+BiRel(autoservice, payments, "Создание платежа /\nподтверждение оплаты", "HTTPS REST / webhook", $tags="c4link")
+Rel(autoservice, email, "Передаёт письма\nо статусе ремонта", "HTTPS / REST", $tags="c4link")
+
+
+
+@enduml

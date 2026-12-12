@@ -1,0 +1,63 @@
+@startuml 03-components-api
+!include <C4/C4_Component>
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam dpi 130
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+SHOW_ELEMENT_TYPE("true", "false")
+UpdateElementStyle("person", $legendText="Person")
+UpdateElementStyle("system", $legendText="System")
+UpdateElementStyle("external_system", $legendText="External System")
+UpdateElementStyle("container", $legendText="Container")
+UpdateElementStyle("component", $legendText="Component")
+AddRelTag("c4link", $lineStyle=DashedLine())
+LAYOUT_TOP_DOWN()
+title C4-L3. Компоненты контейнера HTTP API
+
+Container(web, "Web SPA", "React + TypeScript / Nginx", "Пользовательский интерфейс")
+Container(worker, "Фоновый обработчик", "Python 3.12 / aio-pika / httpx", "Выполнение фоновых заданий")
+System_Ext(payments, "Платёжный провайдер", "Создание и подтверждение платежей")
+
+Container_Boundary(api_boundary, "HTTP API — Python 3.12 / FastAPI") {
+    Component(controllers, "REST Controllers", "FastAPI routers / Pydantic", "API Layer: ввод, REST, webhooks\nи служебные операции с заданиями")
+    Component(access, "AccessPolicy", "Python / FastAPI dependencies", "Роль, владелец, service_id\nи служебная учётная запись")
+    Component(workshop, "WorkshopService", "Python / Application Service", "Запись, диагностика, сметы и ремонт\nFR-01–FR-07, FR-11, FR-14")
+    Component(stock, "InventoryService", "Python / Application Service", "Остатки, приход, списание и закупки\nFR-08–FR-10")
+    Component(payment_service, "PaymentService", "Python / Application Service", "Инициация и подтверждение оплаты\nFR-13")
+    Component(reports, "ReportService", "Python / Application Service", "Загрузка механиков и складские отчёты\nFR-15, FR-16")
+    Component(domain, "DomainModel", "Python domain classes", "Занятость, смета, согласование,\nостатки и переходы статусов")
+    Component(repositories, "Repositories", "SQLAlchemy / psycopg", "Данные сервиса, транзакции,\noutbox и состояния заданий")
+    Component(payment_adapter, "PaymentAdapter", "Python / httpx", "Внешний платёжный API\nFR-13")
+    Component(publisher, "OutboxPublisher", "Python / asyncio / aio-pika", "Внутрипроцессный цикл публикации\nзаданий: FR-10, FR-12")
+}
+
+ContainerDb(db, "Основная база данных", "PostgreSQL 16", "Бизнес-данные и outbox")
+ContainerQueue(broker, "Очередь заданий", "RabbitMQ", "jobs / retry / failed")
+
+Rel_D(web, controllers, "Операции пользователя", "HTTPS / REST, JSON", $tags="c4link")
+Rel_D(worker, controllers, "Проверка задания,\nфиксация результата", "HTTPS / internal REST", $tags="c4link")
+Rel_U(payments, controllers, "Результат", "HTTPS / webhook", $tags="c4link")
+Rel_R(controllers, access, "Проверяет права и сервис", "in-process call", $tags="c4link")
+Rel_D(controllers, workshop, "Обслуживание автомобиля", "in-process call", $tags="c4link")
+Rel_D(controllers, stock, "Складские операции", "in-process call", $tags="c4link")
+Rel_D(controllers, payment_service, "Оплата и callback", "in-process call", $tags="c4link")
+Rel_D(controllers, reports, "Построение отчётов", "in-process call", $tags="c4link")
+Rel_D(workshop, domain, "Проверяет правила ремонта", "in-process call", $tags="c4link")
+Rel_D(stock, domain, "Проверяет остатки", "in-process call", $tags="c4link")
+Rel_D(payment_service, domain, "Проверяет сумму и статус", "in-process call", $tags="c4link")
+Rel_D(workshop, repositories, "Данные ремонта + outbox", "in-process call", $tags="c4link")
+Rel_D(stock, repositories, "Остатки + outbox закупок", "in-process call", $tags="c4link")
+Rel_D(payment_service, repositories, "Платёж и ID подтверждения", "in-process call", $tags="c4link")
+Rel_D(reports, repositories, "Выборки по service_id", "in-process call", $tags="c4link")
+Rel_R(payment_service, payment_adapter, "Создаёт платёж", "in-process call", $tags="c4link")
+Rel_D(payment_adapter, payments, "Создаёт платёж", "HTTPS / REST", $tags="c4link")
+Rel_D(repositories, db, "Чтение и запись", "SQL / TCP", $tags="c4link")
+Rel_L(publisher, repositories, "Читает outbox,\nотмечает отправку", "in-process call", $tags="c4link")
+Rel_D(publisher, broker, "Публикует с подтверждением", "AMQP / publish", $tags="c4link")
+
+
+
+@enduml

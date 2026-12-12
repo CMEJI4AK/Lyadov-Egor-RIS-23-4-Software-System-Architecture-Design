@@ -2,6 +2,7 @@
 left to right direction
 skinparam defaultFontName DejaVu Sans
 skinparam shadowing false
+skinparam actorStyle stickman
 title Запись, диагностика и ремонт
 actor "Автовладелец\nSH-01" as SH1
 actor "Механик\nSH-02" as SH2
@@ -50,6 +51,7 @@ UC7 ..> UC6 : <<extend>>\n[предложены дополнительные р�
 left to right direction
 skinparam defaultFontName DejaVu Sans
 skinparam shadowing false
+skinparam actorStyle stickman
 title Склад, поставщики и отчётность
 actor "Менеджер сервиса\nSH-03" as SH3
 actor "Кладовщик\nSH-04" as SH4
